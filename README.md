@@ -31,6 +31,7 @@ Settings come from the environment or a `.env` file next to `server.mjs`:
 - `GET /health` — proxy status, model, whether a key is loaded.
 - `GET /v1/models` — upstream catalog plus the `particle-1` alias.
 - `POST /v1/chat/completions` — chat completions, streaming and non-streaming. Retries upstream 429/503 twice, then falls back to `FALLBACK_MODEL` when the default model is used.
+- `POST /v1/messages` — Anthropic Messages API (Claude Code, Anthropic SDK): translates requests, responses, streaming SSE, and tool use to/from OpenAI chat completions.
 - Any other `/v1/*` path is forwarded to the upstream as-is.
 
 ## Examples
@@ -56,6 +57,7 @@ curl -N http://127.0.0.1:8787/v1/chat/completions \
 - **Cherry Studio / ChatBox / Open WebUI**: provider = OpenAI compatible, API URL = `http://127.0.0.1:8787/v1`, API key = anything (or your `PROXY_TOKEN`), model = `particle-1`.
 - **Cline / Continue / Cursor (OpenAI compatible)**: base URL `http://127.0.0.1:8787/v1`, model `particle-1`.
 - **OpenAI SDK**: `new OpenAI({ baseURL: "http://127.0.0.1:8787/v1", apiKey: "local" })`.
+- **Claude Code**: set `ANTHROPIC_BASE_URL=http://127.0.0.1:8787`, `ANTHROPIC_AUTH_TOKEN=local`, `ANTHROPIC_MODEL=particle-1` (or put them under `env` in `~/.claude/settings.json`). All model tiers can point at `particle-1`; the proxy accepts either `/v1/messages` or `/v1/v1/messages`.
 
 ## Notes
 
