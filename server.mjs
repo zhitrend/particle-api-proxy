@@ -20,13 +20,14 @@ const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
 const UPSTREAM = (process.env.UPSTREAM || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
 const DEFAULT_MODEL = process.env.DEFAULT_MODEL || 'particle-ai/particle-1:free';
+const FALLBACK_MODEL = process.env.FALLBACK_MODEL || 'particle-ai/particle-1';
 const PROXY_TOKEN = process.env.PROXY_TOKEN || '';
 
 const ALIASES = {
   'particle-1': DEFAULT_MODEL,
   'particle': DEFAULT_MODEL,
   'particle/particle-1': DEFAULT_MODEL,
-  'particle-ai/particle-1': 'particle-ai/particle-1:free',
+  'particle-ai/particle-1': DEFAULT_MODEL,
 };
 
 function resolveModel(model) {
@@ -37,7 +38,7 @@ function resolveModel(model) {
 
 function applyCors(res) {
   res.setHeader('access-control-allow-origin', '*');
-  res.setHeader('access-control-allow-headers', 'authorization, content-type, x-api-key, anthropic-version, http-referer, x-title');
+  res.setHeader('access-control-allow-headers', 'authorization, content-type, x-api-key, http-referer, x-title');
   res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
 }
 
@@ -87,6 +88,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       ok: true,
       model: DEFAULT_MODEL,
+      fallback_model: FALLBACK_MODEL,
       upstream: UPSTREAM,
       has_key: Boolean(process.env.OPENROUTER_API_KEY),
       auth_required: Boolean(PROXY_TOKEN),
@@ -144,34 +146,62 @@ const server = http.createServer(async (req, res) => {
   }
 
   let body = await readBody(req);
+  let bodyObj = null;
   if (body.length && req.method !== 'GET' && req.method !== 'HEAD') {
     try {
-      let json = JSON.parse(body.toString('utf8'));
-      if (json && typeof json === 'object' && 'model' in json) {
-        json.model = resolveModel(json.model);
-        body = Buffer.from(JSON.stringify(json));
+      bodyObj = JSON.parse(body.toString('utf8'));
+      if (bodyObj && typeof bodyObj === 'object' && !Array.isArray(bodyObj) && 'model' in bodyObj) {
+        bodyObj.model = resolveModel(bodyObj.model);
+        body = Buffer.from(JSON.stringify(bodyObj));
+      } else {
+        bodyObj = null;
       }
     } catch {
-      // pass through non-JSON bodies untouched
+      bodyObj = null;
     }
   }
 
   const target = `${UPSTREAM}${url.pathname.replace(/^\/v1/, '')}${url.search}`;
+  const requestedModel = bodyObj && typeof bodyObj.model === 'string' ? bodyObj.model : null;
+  const allowFallback = requestedModel === DEFAULT_MODEL && FALLBACK_MODEL && FALLBACK_MODEL !== DEFAULT_MODEL;
+  const modelsToTry = requestedModel ? [requestedModel, requestedModel, ...(allowFallback ? [FALLBACK_MODEL] : [])] : [null];
+
   const controller = new AbortController();
   res.on('close', () => controller.abort());
 
-  let upstream;
-  try {
-    upstream = await fetch(target, {
-      method: req.method,
-      headers: upstreamHeaders,
-      body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body,
-      signal: controller.signal,
-      duplex: 'half',
-    });
-  } catch (error) {
-    if (res.writableEnded) return;
-    return sendJson(res, 502, errorPayload(`Upstream request failed: ${error.message}`, 'upstream_error'));
+  let upstream = null;
+  for (let attempt = 1; attempt <= modelsToTry.length; attempt++) {
+    const model = modelsToTry[attempt - 1];
+    const payload = model && model !== requestedModel && bodyObj
+      ? Buffer.from(JSON.stringify({ ...bodyObj, model }))
+      : body;
+    try {
+      upstream = await fetch(target, {
+        method: req.method,
+        headers: upstreamHeaders,
+        body: req.method === 'GET' || req.method === 'HEAD' ? undefined : payload,
+        signal: controller.signal,
+        duplex: 'half',
+      });
+    } catch (error) {
+      if (attempt === modelsToTry.length) {
+        if (res.writableEnded) return;
+        return sendJson(res, 502, errorPayload(`Upstream request failed: ${error.message}`, 'upstream_error'));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      continue;
+    }
+
+    if (upstream.status !== 429 && upstream.status !== 503) break;
+
+    const errorText = await upstream.text().catch(() => '');
+    if (attempt === modelsToTry.length) {
+      if (res.writableEnded) return;
+      res.writeHead(upstream.status, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(errorText || JSON.stringify(errorPayload(`Upstream returned HTTP ${upstream.status}`, 'upstream_error')));
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
   }
 
   res.writeHead(upstream.status, {
@@ -195,7 +225,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`particle-api-proxy listening on http://${HOST}:${PORT}`);
-  console.log(`Default model: ${DEFAULT_MODEL} (alias: particle-1)`);
+  console.log(`Default model: ${DEFAULT_MODEL} (fallback: ${FALLBACK_MODEL})`);
   console.log(`Upstream: ${UPSTREAM}`);
 });
 

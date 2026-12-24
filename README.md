@@ -23,13 +23,14 @@ Settings come from the environment or a `.env` file next to `server.mjs`:
 | `HOST` | `127.0.0.1` | Bind address (loopback only by default). |
 | `UPSTREAM` | `https://openrouter.ai/api/v1` | Upstream API base. |
 | `DEFAULT_MODEL` | `particle-ai/particle-1:free` | Model used when none is given or alias `particle-1` is requested. |
+| `FALLBACK_MODEL` | `particle-ai/particle-1` | Tried when the default model answers 429/503 after retries (the free variant is often capacity-limited). |
 | `PROXY_TOKEN` | unset | If set, local clients must send `Authorization: Bearer <PROXY_TOKEN>`; the real upstream key never leaves the proxy. |
 
 ## Endpoints
 
 - `GET /health` — proxy status, model, whether a key is loaded.
 - `GET /v1/models` — upstream catalog plus the `particle-1` alias.
-- `POST /v1/chat/completions` — chat completions, streaming and non-streaming.
+- `POST /v1/chat/completions` — chat completions, streaming and non-streaming. Retries upstream 429/503 twice, then falls back to `FALLBACK_MODEL` when the default model is used.
 - Any other `/v1/*` path is forwarded to the upstream as-is.
 
 ## Examples
