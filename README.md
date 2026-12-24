@@ -22,8 +22,8 @@ Settings come from the environment or a `.env` file next to `server.mjs`:
 | `PORT` | `8787` | Local listen port. |
 | `HOST` | `127.0.0.1` | Bind address (loopback only by default). |
 | `UPSTREAM` | `https://openrouter.ai/api/v1` | Upstream API base. |
-| `DEFAULT_MODEL` | `particle-ai/particle-1:free` | Model used when none is given or alias `particle-1` is requested. |
-| `FALLBACK_MODEL` | `particle-ai/particle-1` | Tried when the default model answers 429/503 after retries (the free variant is often capacity-limited). |
+| `DEFAULT_MODEL` | `particle-ai/particle-1` | Model used when none is given or alias `particle-1` is requested. |
+| `FALLBACK_MODEL` | `particle-ai/particle-1:free` | Tried when the default model answers 429/402/503 after retries. |
 | `PROXY_TOKEN` | unset | If set, local clients must send `Authorization: Bearer <PROXY_TOKEN>`; the real upstream key never leaves the proxy. |
 
 ## Endpoints

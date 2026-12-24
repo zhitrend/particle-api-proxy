@@ -20,8 +20,8 @@ if (existsSync(envFile)) {
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
 const UPSTREAM = (process.env.UPSTREAM || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
-const DEFAULT_MODEL = process.env.DEFAULT_MODEL || 'particle-ai/particle-1:free';
-const FALLBACK_MODEL = process.env.FALLBACK_MODEL || 'particle-ai/particle-1';
+const DEFAULT_MODEL = process.env.DEFAULT_MODEL || 'particle-ai/particle-1';
+const FALLBACK_MODEL = process.env.FALLBACK_MODEL || 'particle-ai/particle-1:free';
 const PROXY_TOKEN = process.env.PROXY_TOKEN || '';
 
 const ALIASES = {
@@ -29,6 +29,7 @@ const ALIASES = {
   'particle': DEFAULT_MODEL,
   'particle/particle-1': DEFAULT_MODEL,
   'particle-ai/particle-1': DEFAULT_MODEL,
+  'particle-ai/particle-1:free': DEFAULT_MODEL,
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -105,7 +106,7 @@ async function callUpstream({ target, method, headers, body, bodyObj, requestedM
       await sleep(500);
       continue;
     }
-    if (upstream.status !== 429 && upstream.status !== 503) {
+    if (upstream.status !== 429 && upstream.status !== 503 && upstream.status !== 402) {
       return { ok: true, upstream, modelUsed: model || requestedModel };
     }
     lastStatus = upstream.status;
