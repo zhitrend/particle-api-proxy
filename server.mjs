@@ -41,6 +41,9 @@ const ALIASES = {
   'nemotron-nano-free': 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
   'lfm-free': 'liquid/lfm-3-1.7b:free',
   'intellect-free': 'prime-intellect/intellect-4:free',
+  'deepseek-v4': 'deepseek/deepseek-v4.1-flash-1214',
+  'deepseek-v4-flash': 'deepseek/deepseek-v4-flash',
+  'deepseek-v4-pro': 'deepseek/deepseek-v4-pro',
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
