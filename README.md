@@ -34,6 +34,27 @@ Settings come from the environment or a `.env` file next to `server.mjs`:
 - `POST /v1/messages` — Anthropic Messages API (Claude Code, Anthropic SDK): translates requests, responses, streaming SSE, and tool use to/from OpenAI chat completions.
 - Any other `/v1/*` path is forwarded to the upstream as-is.
 
+## Model aliases
+
+Short names listed first by `GET /v1/models`; any OpenRouter model id also passes through unchanged.
+
+| Alias | Upstream model |
+| - | - |
+| `particle-1` | `DEFAULT_MODEL` (`particle-ai/particle-1`) |
+| `particle-free` | `particle-ai/particle-1:free` |
+| `free` | `openrouter/free` |
+| `glm-free` | `z-ai/glm-5.3:free` |
+| `gemma-free` | `google/gemma-4-31b-it:free` |
+| `gemma-26b-free` | `google/gemma-4-26b-a4b-it:free` |
+| `flint-free` | `recursive/flint-v1.1:free` |
+| `nemotron-lightning-free` | `nvidia/nemotron-3.5-lightning:free` |
+| `nemotron-vl-free` | `nvidia/nemotron-3.5-super-vl:free` |
+| `nemotron-nano-free` | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` |
+| `lfm-free` | `liquid/lfm-3-1.7b:free` |
+| `intellect-free` | `prime-intellect/intellect-4:free` |
+
+Any `:free` model that answers 429 falls back to `openrouter/free` after its retries.
+
 ## Examples
 
 Non-streaming:

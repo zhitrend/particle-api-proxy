@@ -30,6 +30,17 @@ const ALIASES = {
   'particle/particle-1': DEFAULT_MODEL,
   'particle-ai/particle-1': DEFAULT_MODEL,
   'particle-ai/particle-1:free': DEFAULT_MODEL,
+  'particle-free': 'particle-ai/particle-1:free',
+  'free': 'openrouter/free',
+  'glm-free': 'z-ai/glm-5.3:free',
+  'gemma-free': 'google/gemma-4-31b-it:free',
+  'gemma-26b-free': 'google/gemma-4-26b-a4b-it:free',
+  'flint-free': 'recursive/flint-v1.1:free',
+  'nemotron-lightning-free': 'nvidia/nemotron-3.5-lightning:free',
+  'nemotron-vl-free': 'nvidia/nemotron-3.5-super-vl:free',
+  'nemotron-nano-free': 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+  'lfm-free': 'liquid/lfm-3-1.7b:free',
+  'intellect-free': 'prime-intellect/intellect-4:free',
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -80,8 +91,12 @@ async function readBody(req) {
 }
 
 async function callUpstream({ target, method, headers, body, bodyObj, requestedModel, signal }) {
-  const allowFallback = requestedModel === DEFAULT_MODEL && FALLBACK_MODEL && FALLBACK_MODEL !== DEFAULT_MODEL;
-  const modelsToTry = requestedModel ? [requestedModel, requestedModel, ...(allowFallback ? [FALLBACK_MODEL] : [])] : [null];
+  const fallbackChain = [];
+  if (requestedModel === DEFAULT_MODEL && FALLBACK_MODEL && FALLBACK_MODEL !== DEFAULT_MODEL) fallbackChain.push(FALLBACK_MODEL);
+  if (requestedModel && requestedModel.endsWith(':free')) fallbackChain.push('openrouter/free');
+  const modelsToTry = requestedModel
+    ? [requestedModel, requestedModel, ...fallbackChain.filter((m) => m !== requestedModel)]
+    : [null];
   let lastStatus = 0;
   let lastText = '';
   let lastError = null;
@@ -495,8 +510,14 @@ const server = http.createServer(async (req, res) => {
       }
       const data = JSON.parse(text);
       if (Array.isArray(data.data)) {
-        const rest = data.data.filter((m) => m && m.id !== 'particle-1');
-        data.data = [{ id: 'particle-1', object: 'model', owned_by: 'particle-ai' }, ...rest];
+        const aliasIds = new Set(Object.keys(ALIASES));
+        const aliasModels = Object.entries(ALIASES).map(([alias, target]) => ({
+          id: alias,
+          object: 'model',
+          owned_by: target.split('/')[0],
+          target,
+        }));
+        data.data = [...aliasModels, ...data.data.filter((m) => m && !aliasIds.has(m.id))];
       }
       return sendJson(res, 200, data);
     } catch (error) {
@@ -507,7 +528,7 @@ const server = http.createServer(async (req, res) => {
   const controller = new AbortController();
   res.on('close', () => controller.abort());
 
-  const body = await readBody(req);
+  let body = await readBody(req);
   let bodyObj = null;
   if (body.length && req.method !== 'GET' && req.method !== 'HEAD') {
     try {
