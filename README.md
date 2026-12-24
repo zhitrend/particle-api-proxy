@@ -1,0 +1,62 @@
+# particle-api-proxy
+
+A local OpenAI-compatible reverse proxy for the model this Capy session runs on:
+`particle/particle-1` (OpenRouter id `particle-ai/particle-1:free`).
+
+External tools talk to `http://127.0.0.1:8787/v1` with any OpenAI-style client;
+the proxy injects the OpenRouter key, maps the model alias, and streams SSE straight back.
+
+## Run
+
+```bat
+start.cmd
+```
+
+Or: `node server.mjs` in this folder. Requires Node.js 18+.
+
+Settings come from the environment or a `.env` file next to `server.mjs`:
+
+| Variable | Default | Purpose |
+| - | - | - |
+| `OPENROUTER_API_KEY` | — | Required. Upstream bearer key. |
+| `PORT` | `8787` | Local listen port. |
+| `HOST` | `127.0.0.1` | Bind address (loopback only by default). |
+| `UPSTREAM` | `https://openrouter.ai/api/v1` | Upstream API base. |
+| `DEFAULT_MODEL` | `particle-ai/particle-1:free` | Model used when none is given or alias `particle-1` is requested. |
+| `PROXY_TOKEN` | unset | If set, local clients must send `Authorization: Bearer <PROXY_TOKEN>`; the real upstream key never leaves the proxy. |
+
+## Endpoints
+
+- `GET /health` — proxy status, model, whether a key is loaded.
+- `GET /v1/models` — upstream catalog plus the `particle-1` alias.
+- `POST /v1/chat/completions` — chat completions, streaming and non-streaming.
+- Any other `/v1/*` path is forwarded to the upstream as-is.
+
+## Examples
+
+Non-streaming:
+
+```bash
+curl http://127.0.0.1:8787/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"particle-1","messages":[{"role":"user","content":"say pong"}]}'
+```
+
+Streaming:
+
+```bash
+curl -N http://127.0.0.1:8787/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"particle-1","stream":true,"messages":[{"role":"user","content":"count to 5"}]}'
+```
+
+### Connecting common tools
+
+- **Cherry Studio / ChatBox / Open WebUI**: provider = OpenAI compatible, API URL = `http://127.0.0.1:8787/v1`, API key = anything (or your `PROXY_TOKEN`), model = `particle-1`.
+- **Cline / Continue / Cursor (OpenAI compatible)**: base URL `http://127.0.0.1:8787/v1`, model `particle-1`.
+- **OpenAI SDK**: `new OpenAI({ baseURL: "http://127.0.0.1:8787/v1", apiKey: "local" })`.
+
+## Notes
+
+- The key lives only in `.env` on this machine; the proxy never logs it.
+- The upstream key has no spend limit and the account is on OpenRouter's free tier, so the `:free` particle model and other free models are the safe choices. Paid models would need credit on that key.
