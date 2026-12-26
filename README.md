@@ -87,3 +87,12 @@ curl -N http://127.0.0.1:8787/v1/chat/completions \
 
 - The key lives only in `.env` on this machine; the proxy never logs it.
 - The upstream key has no spend limit and the account is on OpenRouter's free tier, so the `:free` particle model and other free models are the safe choices. Paid models would need credit on that key.
+
+
+## Autostart on Windows
+
+A logon scheduled task `ParticleApiProxy` runs [start-hidden.vbs](start-hidden.vbs) at sign-in, which starts `node server.mjs` with no console window and appends output to `proxy.log`.
+
+- Start now: `Start-ScheduledTask -TaskName ParticleApiProxy` (or `schtasks /Run /TN ParticleApiProxy`)
+- Stop: `stop.cmd` (kills the process listening on port 8787)
+- Disable autostart: `schtasks /Delete /TN ParticleApiProxy /F`
